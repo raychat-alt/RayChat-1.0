@@ -1,0 +1,6 @@
+{
+  "name": "RayChat",
+  "description": "A self-contained secure micro-messaging client built with HTML, glassmorphic CSS, JS, and powered by Firebase Realtime Database.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

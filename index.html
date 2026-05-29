@@ -1,0 +1,2428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RayChat — Modern Messaging App</title>
+  
+  <!-- Google Fonts: Syne & DM Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Syne:wght@400..800&display=swap" rel="stylesheet">
+
+  <style>
+    /* CSS Variables for design-system customization */
+    :root {
+      --bg-color: #0a0c10;
+      --glass-panel: rgba(255, 255, 255, 0.03);
+      --glass-card: rgba(255, 255, 255, 0.03);
+      --glass-card-hover: rgba(255, 255, 255, 0.08);
+      --glass-border: rgba(255, 255, 255, 0.1);
+      --glass-border-focus: rgba(0, 229, 200, 0.45);
+      
+      --accent-cyan: #00e5c8;
+      --accent-purple: #6c63ff;
+      --accent-purple-glow: rgba(108, 99, 255, 0.35);
+      --accent-cyan-glow: rgba(0, 229, 200, 0.35);
+      
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dark: #0a0c10;
+      
+      --font-headings: 'Syne', sans-serif;
+      --font-body: 'DM Sans', sans-serif;
+      --transition-smooth: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      scrollbar-width: thin;
+      scrollbar-color: var(--accent-purple) var(--bg-color);
+    }
+
+    /* Custom scrollbar matching design requirements */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--bg-color);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(108, 99, 255, 0.4);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--accent-cyan);
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      font-family: var(--font-body);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      overflow-y: hidden;
+      background-image: 
+        radial-gradient(circle at 0% 0%, rgba(108, 99, 255, 0.15) 0%, transparent 50%),
+        radial-gradient(circle at 100% 100%, rgba(0, 229, 200, 0.1) 0%, transparent 50%);
+    }
+
+    /* Loading Overlay Screen */
+    #loading-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: var(--bg-color);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+      transition: opacity 0.5s ease, visibility 0.5s ease;
+    }
+
+    #loading-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-ring {
+      width: 80px;
+      height: 80px;
+      border: 4px solid transparent;
+      border-top: 4px solid var(--accent-cyan);
+      border-bottom: 4px solid var(--accent-purple);
+      border-radius: 50%;
+      animation: spin 1.5s cubic-bezier(0.68, -0.55, 0.27, 1.55) infinite;
+      position: relative;
+    }
+
+    .loader-ring::after {
+      content: '';
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      right: 6px;
+      bottom: 6px;
+      border: 4px solid transparent;
+      border-left: 4px solid var(--text-main);
+      border-radius: 50%;
+      animation: spin-reverse 1s linear infinite;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    @keyframes spin-reverse {
+      0% { transform: rotate(360deg); }
+      100% { transform: rotate(0deg); }
+    }
+
+    .loader-text {
+      margin-top: 24px;
+      font-family: var(--font-headings);
+      font-weight: 700;
+      font-size: 1.2rem;
+      letter-spacing: 2px;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 20px rgba(0, 229, 200, 0.1);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Auth Screen (Sign In & Create Account tabs) */
+    #auth-screen {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .auth-container {
+      width: 100%;
+      max-width: 440px;
+      background: var(--glass-panel);
+      backdrop-filter: blur(25px);
+      -webkit-backdrop-filter: blur(25px);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 35px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+      animation: slide-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes slide-up {
+      from { transform: translateY(30px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 30px;
+    }
+
+    .brand-logo-icon {
+      width: 42px;
+      height: 42px;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 20px var(--accent-purple-glow);
+    }
+
+    .brand-logo-text {
+      font-family: var(--font-headings);
+      font-weight: 800;
+      font-size: 2rem;
+      letter-spacing: 1.5px;
+      background: linear-gradient(135deg, #ffffff, var(--accent-cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Auth tabs */
+    .auth-tabs {
+      display: flex;
+      background: rgba(0,0,0,0.25);
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 25px;
+      border: 1px solid var(--glass-border);
+    }
+
+    .auth-tab {
+      flex: 1;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-family: var(--font-headings);
+      font-weight: 700;
+      padding: 10px;
+      cursor: pointer;
+      border-radius: 8px;
+      transition: var(--transition-smooth);
+      font-size: 0.9rem;
+    }
+
+    .auth-tab.active {
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+      color: var(--text-dark);
+      font-weight: 800;
+      box-shadow: 0 4px 15px rgba(0, 229, 200, 0.2);
+    }
+
+    /* Forms input fields */
+    .form-group {
+      margin-bottom: 20px;
+      position: relative;
+    }
+
+    .form-group label {
+      display: block;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .input-field {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-family: var(--font-body);
+      color: var(--text-main);
+      font-size: 0.95rem;
+      outline: none;
+      transition: var(--transition-smooth);
+    }
+
+    .input-field:focus {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 15px rgba(0, 229, 200, 0.3);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .auth-error {
+      color: #ff5252;
+      font-size: 0.85rem;
+      margin-top: 8px;
+      min-height: 18px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      animation: fade-in 0.3s ease;
+    }
+
+    @keyframes fade-in {
+      from { opacity: 0; transform: translateY(-3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .submit-btn {
+      width: 100%;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+      border: none;
+      color: var(--text-dark);
+      font-family: var(--font-headings);
+      font-weight: 800;
+      font-size: 1rem;
+      padding: 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+      margin-top: 10px;
+      letter-spacing: 0.5px;
+    }
+
+    .submit-btn:hover {
+      transform: scale(1.02);
+      box-shadow: 0 8px 25px rgba(108, 99, 255, 0.35);
+    }
+
+    .submit-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Main Dashboard Layout */
+    #main-app {
+      flex: 1;
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+      /* Maximize screen fill */
+      margin: 0;
+      border: none;
+      overflow: hidden;
+    }
+
+    /* Panels layout containing grid/flex sections */
+    .sidebar {
+      width: 360px;
+      min-width: 320px;
+      background: var(--glass-panel);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-right: 1px solid var(--glass-border);
+      display: flex;
+      flex-direction: column;
+      z-index: 50;
+    }
+
+    .chat-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: rgba(10, 12, 16, 0.4);
+      position: relative;
+    }
+
+    /* Sidebar - Profile & Header */
+    .sidebar-header {
+      padding: 16px;
+      border-bottom: 1px solid var(--glass-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .user-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-purple), var(--accent-cyan));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-dark);
+      font-family: var(--font-headings);
+      font-weight: 800;
+      font-size: 1.1rem;
+      box-shadow: 0 0 10px rgba(0, 229, 200, 0.2);
+      flex-shrink: 0;
+    }
+
+    .user-details {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .user-name {
+      font-family: var(--font-headings);
+      font-weight: 700;
+      font-size: 0.95rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .user-status {
+      font-size: 0.75rem;
+      color: var(--accent-cyan);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: var(--accent-cyan);
+      box-shadow: 0 0 8px var(--accent-cyan);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .action-icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--glass-border);
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: var(--transition-smooth);
+    }
+
+    .action-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .action-icon-btn.logout:hover {
+      color: #ff5252;
+      border-color: rgba(255, 82, 82, 0.3);
+      background: rgba(255, 82, 82, 0.05);
+    }
+
+    /* Start New Chat container */
+    .new-chat-section {
+      padding: 12px;
+      border-bottom: 1px solid var(--glass-border);
+      background: rgba(0,0,0,0.1);
+    }
+
+    .new-chat-btn {
+      width: 100%;
+      background: linear-gradient(135deg, rgba(108, 99, 255, 0.15), rgba(0, 229, 200, 0.15));
+      border: 1px solid var(--glass-border);
+      color: var(--accent-cyan);
+      font-family: var(--font-headings);
+      font-weight: 700;
+      padding: 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: var(--transition-smooth);
+    }
+
+    .new-chat-btn:hover {
+      border-color: var(--accent-cyan);
+      background: linear-gradient(135deg, rgba(108, 99, 255, 0.25), rgba(0, 229, 200, 0.25));
+      transform: translateY(-1px);
+    }
+
+    /* Search bar container */
+    .search-section {
+      padding: 12px;
+      border-bottom: 1px solid var(--glass-border);
+    }
+
+    .search-wrapper {
+      position: relative;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+      display: flex;
+    }
+
+    .search-input {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.15);
+      border: 1px solid var(--glass-border);
+      border-radius: 8px;
+      padding: 10px 12px 10px 38px;
+      color: var(--text-main);
+      font-family: var(--font-body);
+      font-size: 0.88rem;
+      outline: none;
+      transition: var(--transition-smooth);
+    }
+
+    .search-input:focus {
+      border-color: var(--accent-cyan);
+      background: rgba(0, 0, 0, 0.25);
+    }
+
+    /* Conversation Items list */
+    .chats-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 0;
+    }
+
+    .chats-list-title {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--text-muted);
+      padding: 8px 16px;
+      font-weight: 700;
+    }
+
+    .chat-item {
+      display: flex;
+      align-items: center;
+      padding: 12px 16px;
+      gap: 12px;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+      border-left: 3px solid transparent;
+      user-select: none;
+      background: transparent;
+    }
+
+    .chat-item:hover {
+      background: var(--glass-card-hover);
+    }
+
+    .chat-item.active {
+      background: rgba(108, 99, 255, 0.08);
+      border-left-color: var(--accent-cyan);
+    }
+
+    .chat-item-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--glass-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      font-family: var(--font-headings);
+      flex-shrink: 0;
+    }
+
+    .chat-item-info {
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .chat-item-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+    }
+
+    .chat-item-name {
+      font-family: var(--font-headings);
+      font-weight: 700;
+      font-size: 0.92rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text-main);
+    }
+
+    .chat-item-time {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .chat-item-preview {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .chat-item.active .chat-item-preview {
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    /* Active Chat View - Header */
+    .curr-chat-header {
+      padding: 14px 20px;
+      background: var(--glass-panel);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--glass-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 40;
+    }
+
+    .curr-chat-user {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .curr-chat-name {
+      font-family: var(--font-headings);
+      font-weight: 800;
+      font-size: 1.05rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .curr-chat-email {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .back-btn {
+      display: none; /* Desktop hidden, shown in mobile */
+      margin-right: 12px;
+    }
+
+    /* Messages container */
+    .messages-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Date Separator */
+    .date-separator {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 10px 0;
+      position: relative;
+    }
+
+    .date-separator::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: rgba(255,255,255,0.06);
+      z-index: 1;
+    }
+
+    .date-badge {
+      background: rgba(18, 22, 32, 0.9);
+      border: 1px solid var(--glass-border);
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 20px;
+      z-index: 2;
+      font-family: var(--font-headings);
+      letter-spacing: 0.5px;
+    }
+
+    /* Message card element */
+    .message-row {
+      display: flex;
+      width: 100%;
+    }
+
+    .message-row.sent {
+      justify-content: flex-end;
+    }
+
+    .message-row.received {
+      justify-content: flex-start;
+    }
+
+    .message-wrapper {
+      max-width: 70%;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .message-bubble {
+      padding: 12px 16px;
+      border-radius: 16px;
+      font-size: 0.95rem;
+      line-height: 1.45;
+      word-wrap: break-word;
+      white-space: pre-wrap;
+      position: relative;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+
+    .message-row.sent .message-bubble {
+      background: linear-gradient(135deg, #00e5c8, #00a691);
+      color: var(--text-dark);
+      font-weight: 500;
+      border-bottom-right-radius: 2px;
+      box-shadow: 0 0 15px rgba(0, 229, 200, 0.3);
+    }
+
+    .message-row.received .message-bubble {
+      background: rgba(255, 255, 255, 0.03);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--text-main);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-bottom-left-radius: 2px;
+    }
+
+    .message-row.sent .message-bubble::after,
+    .message-row.received .message-bubble::after {
+      /* Soft glass glowing edges */
+    }
+
+    .message-sender-name {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--accent-purple);
+      margin-left: 2px;
+    }
+
+    .message-time-stamp {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+      align-self: flex-end;
+    }
+
+    .message-row.sent .message-time-stamp {
+      align-self: flex-end;
+      color: rgba(255, 255, 255, 0.5);
+    }
+
+    /* Message Input Box */
+    .chat-input-bar {
+      padding: 16px 20px;
+      background: var(--glass-panel);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid var(--glass-border);
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      z-index: 40;
+    }
+
+    .input-textarea-wrapper {
+      flex: 1;
+      position: relative;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      transition: var(--transition-smooth);
+    }
+
+    .input-textarea-wrapper:focus-within {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 15px rgba(0, 229, 200, 0.3);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .chat-textarea {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      resize: none;
+      padding: 12px;
+      color: var(--text-main);
+      font-family: var(--font-body);
+      font-size: 0.95rem;
+      max-height: 120px;
+      line-height: 1.4;
+    }
+
+    .send-msg-btn {
+      width: 44px;
+      height: 44px;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+      border: none;
+      border-radius: 12px;
+      color: var(--text-dark);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: var(--transition-smooth);
+      flex-shrink: 0;
+    }
+
+    .send-msg-btn:hover {
+      transform: scale(1.05) rotate(-5deg);
+      box-shadow: 0 4px 15px rgba(0, 229, 200, 0.4);
+    }
+
+    .send-msg-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Empty state */
+    .empty-state-view {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 40px;
+      text-align: center;
+    }
+
+    .empty-illustration {
+      width: 160px;
+      height: 160px;
+      background: linear-gradient(135deg, rgba(108, 99, 255, 0.1), rgba(0, 229, 200, 0.1));
+      border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+      border: 1.5px solid var(--glass-border);
+      animation: float-shape 6s ease-in-out infinite;
+      box-shadow: 0 0 30px rgba(108, 99, 255, 0.05);
+    }
+
+    @keyframes float-shape {
+      0%, 100% { transform: translateY(0px) rotate(0deg); border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%; }
+      50% { transform: translateY(-12px) rotate(5deg); border-radius: 50% 50% 50% 50% / 40% 60% 40% 60%; }
+    }
+
+    .empty-title {
+      font-family: var(--font-headings);
+      font-weight: 800;
+      font-size: 1.5rem;
+      margin-bottom: 12px;
+      background: linear-gradient(135deg, #ffffff, var(--accent-cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .empty-desc {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      max-width: 320px;
+      line-height: 1.5;
+    }
+
+    /* Premium Dynamic Modals for Start Chat / Settings */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(10, 12, 16, 0.85);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      z-index: 1000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal-card {
+      background: var(--glass-panel);
+      backdrop-filter: blur(25px);
+      -webkit-backdrop-filter: blur(25px);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      width: 90%;
+      max-width: 440px;
+      padding: 30px;
+      transform: scale(0.9);
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    }
+
+    .modal-overlay.active .modal-card {
+      transform: scale(1);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .modal-title {
+      font-family: var(--font-headings);
+      font-weight: 800;
+      font-size: 1.25rem;
+      color: var(--accent-cyan);
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      transition: var(--transition-smooth);
+    }
+
+    .modal-close:hover {
+      color: var(--text-main);
+    }
+
+    /* Floating feedback toast alert system */
+    #toy-toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: rgba(18, 22, 32, 0.95);
+      backdrop-filter: blur(15px);
+      -webkit-backdrop-filter: blur(15px);
+      border-left: 4px solid var(--accent-cyan);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+      padding: 14px 20px;
+      border-radius: 8px;
+      z-index: 10000;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transform: translateY(150px);
+      opacity: 0;
+      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #toy-toast.active {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .toast-icon {
+      color: var(--accent-cyan);
+    }
+
+    .toast-text {
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    /* Helper configuration status widget in header */
+    .config-indicator {
+      font-size: 0.72rem;
+      border-radius: 12px;
+      padding: 3px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+    }
+
+    .config-indicator.configured {
+      background: rgba(0, 229, 200, 0.1);
+      border: 1px solid rgba(0, 229, 200, 0.2);
+      color: var(--accent-cyan);
+    }
+
+    .config-indicator.not-configured {
+      background: rgba(108, 99, 255, 0.1);
+      border: 1px solid rgba(108, 99, 255, 0.2);
+      color: var(--accent-purple);
+    }
+
+    /* Responsive mobile queries overrides */
+    @media (max-width: 768px) {
+      body {
+        overflow-y: hidden;
+      }
+
+      /* Mobile split styling */
+      #main-app {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+      }
+
+      .sidebar {
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        top: 0;
+        left: 0;
+        transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        transform: translateX(0);
+      }
+
+      .chat-area {
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        top: 0;
+        left: 0;
+        transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        transform: translateX(100%);
+      }
+
+      /* When body state has chat active, shift panels left */
+      body.mobile-chat-active .sidebar {
+        transform: translateX(-100%);
+      }
+
+      body.mobile-chat-active .chat-area {
+        transform: translateX(0);
+      }
+
+      .back-btn {
+        display: flex; /* Shown specifically on mobile view */
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOADING OVERLAY -->
+  <div id="loading-overlay">
+    <div class="loader-ring"></div>
+    <div class="loader-text">RAYCHAT SECURE</div>
+  </div>
+
+  <!-- AUTH SCREEN -->
+  <div id="auth-screen" style="display: none;">
+    <div class="auth-container">
+      <div class="brand-logo">
+        <div class="brand-logo-icon">
+          <!-- Cyber Grid Messaging Icon SVG -->
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0a0c10" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+        </div>
+        <div class="brand-logo-text">RayChat</div>
+      </div>
+
+      <div class="auth-tabs">
+        <button class="auth-tab active" onclick="switchAuthTab('signin')">SIGN IN</button>
+        <button class="auth-tab" onclick="switchAuthTab('signup')">CREATE ACCOUNT</button>
+      </div>
+
+      <!-- Auth input form -->
+      <form id="auth-form" onsubmit="handleAuthSubmit(event)">
+        <!-- SignUp Name field (hidden conditionally during Sign In) -->
+        <div class="form-group" id="group-signup-name" style="display: none;">
+          <label for="auth-name">Display Name</label>
+          <input type="text" id="auth-name" class="input-field" placeholder="Eg. Ken Kaneki">
+        </div>
+
+        <div class="form-group">
+          <label for="auth-email">Email Address</label>
+          <input type="email" id="auth-email" class="input-field" placeholder="name@domain.com" required>
+        </div>
+
+        <div class="form-group">
+          <label for="auth-password">Password</label>
+          <input type="password" id="auth-password" class="input-field" placeholder="••••••••" required>
+        </div>
+
+        <div id="auth-error-log" class="auth-error"></div>
+
+        <button type="submit" id="auth-submit-btn" class="submit-btn">ACCESS RAYCHAT</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN DASHBOARD -->
+  <div id="main-app" style="display: none;">
+    
+    <!-- LEFT SIDEBAR -->
+    <div class="sidebar">
+      
+      <!-- User profile panel -->
+      <div class="sidebar-header">
+        <div class="user-profile">
+          <div class="user-avatar" id="my-profile-avatar">RC</div>
+          <div class="user-details">
+            <span class="user-name" id="my-profile-name">Loading...</span>
+            <span class="user-status">
+              <span class="status-dot"></span> Online
+            </span>
+          </div>
+        </div>
+        
+        <div class="header-actions">
+          <!-- Firebase Local Indicator settings panel -->
+          <div id="btn-open-settings" class="action-icon-btn" title="Firebase Connection settings" style="position: relative;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </div>
+          <!-- Logout Button -->
+          <div id="btn-logout" class="action-icon-btn logout" title="Disconnect Session">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Start Chat Section -->
+      <div class="new-chat-section">
+        <button class="new-chat-btn" id="btn-open-new-chat">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          New Conversation
+        </button>
+      </div>
+
+      <!-- Live Search Conversations -->
+      <div class="search-section">
+        <div class="search-wrapper">
+          <span class="search-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </span>
+          <input type="text" id="search-bar" class="search-input" placeholder="Search conversations...">
+        </div>
+      </div>
+
+      <!-- Conversation Lists -->
+      <div class="chats-list-title">Conversations</div>
+      <div class="chats-list" id="chats-list-container">
+        <!-- Chats item injected dynamically here -->
+      </div>
+    </div>
+
+    <!-- RIGHT CHAT SPACE -->
+    <div class="chat-area">
+      
+      <!-- EMPTY STATE -->
+      <div id="chat-empty-state" class="empty-state-view">
+        <div class="empty-illustration">
+          <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+        </div>
+        <div class="empty-title">Welcome to RayChat</div>
+        <div class="empty-desc">Create a new connection or select an existing conversation to start trading messages securely in real time.</div>
+      </div>
+
+      <!-- RUNNING ACTIVE CHAT -->
+      <div id="chat-active-window" style="display: none; height: 100%; flex-direction: column;">
+        
+        <!-- Active Partner Header -->
+        <div class="curr-chat-header">
+          <div class="curr-chat-user">
+            <!-- Mobile back controller button -->
+            <button class="action-icon-btn back-btn" id="btn-back-to-sidebar">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+              </svg>
+            </button>
+            <div class="user-avatar" id="curr-partner-avatar">CC</div>
+            <div class="user-details">
+              <span class="curr-chat-name" id="curr-partner-name">Active User</span>
+              <span class="curr-chat-email" id="curr-partner-email">active@domain.com</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scrollable Messages Log -->
+        <div class="messages-container" id="messages-container">
+          <!-- Injected dynamic message list items and separators -->
+        </div>
+
+        <!-- Chat interactive input tray -->
+        <div class="chat-input-bar">
+          <div class="input-textarea-wrapper">
+            <textarea id="msg-input" class="chat-textarea" placeholder="Type your message here..." rows="1" autocomplete="off"></textarea>
+          </div>
+          <button id="btn-send-msg" class="send-msg-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- START NEW CONVERSATION MODAL -->
+  <div class="modal-overlay" id="modal-new-chat">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">New Conversation</h3>
+        <button class="modal-close" id="btn-close-new-chat">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <form id="new-chat-form" onsubmit="handleNewChatSubmit(event)">
+        <div class="form-group">
+          <label style="color: var(--accent-cyan)">Partner's Registered Email</label>
+          <input type="email" id="new-chat-email" class="input-field" placeholder="partner@domain.com" required style="border-color: rgba(0, 229, 200, 0.2)">
+        </div>
+        <div id="new-chat-error" class="auth-error" style="margin-bottom: 15px;"></div>
+        <button type="submit" class="submit-btn" style="margin-top:0">CONNECT USER</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- CONNECTION / SETTINGS MODAL -->
+  <div class="modal-overlay" id="modal-settings">
+    <div class="modal-card" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Firebase Connection Config</h3>
+        <button class="modal-close" id="btn-close-settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 15px; line-height: 1.4;">
+        Input your custom Firebase App specs below. If not configured, we fallback to the default inline configuration specified at the top of the file! Settings are saved locally in your browser workspace.
+      </div>
+      <form id="settings-form" onsubmit="handleSettingsSave(event)">
+        <div class="form-group" style="margin-bottom:12px">
+          <label>API Key</label>
+          <input type="text" id="cfg-apiKey" class="input-field" placeholder="AIzaSy...">
+        </div>
+        <div class="form-group" style="margin-bottom:12px">
+          <label>Auth Domain</label>
+          <input type="text" id="cfg-authDomain" class="input-field" placeholder="myapp.firebaseapp.com">
+        </div>
+        <div class="form-group" style="margin-bottom:12px">
+          <label>Database URL</label>
+          <input type="text" id="cfg-databaseURL" class="input-field" placeholder="https://myapp-default-rtdb.firebaseio.com">
+        </div>
+        <div class="form-group" style="margin-bottom:12px">
+          <label>Project ID</label>
+          <input type="text" id="cfg-projectId" class="input-field" placeholder="myapp">
+        </div>
+        <div class="form-group" style="margin-bottom:12px">
+          <label>App ID</label>
+          <input type="text" id="cfg-appId" class="input-field" placeholder="1:123456:web:abcd...">
+        </div>
+        <button type="submit" class="submit-btn" style="margin-top: 5px;">SAVE CONFIG & REBOOT</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- FLOATING FEEDBACK TOAST -->
+  <div id="toy-toast">
+    <span class="toast-icon">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <polyline points="20 6 9 17 4 12"></polyline>
+      </svg>
+    </span>
+    <span class="toast-text" id="toast-text">Success message</span>
+  </div>
+
+  <!-- SCRIPT LOGIC MODULE -->
+  <script type="module">
+    // All Firebase ES imports strictly at the top, aliased to allow unified wrappers
+    import { initializeApp as fb_initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { 
+      getAuth as fb_getAuth, 
+      signInWithEmailAndPassword as fb_signInWithEmailAndPassword, 
+      createUserWithEmailAndPassword as fb_createUserWithEmailAndPassword, 
+      onAuthStateChanged as fb_onAuthStateChanged, 
+      signOut as fb_signOut, 
+      updateProfile as fb_updateProfile 
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import { 
+      getDatabase as fb_getDatabase, 
+      ref as fb_ref, 
+      set as fb_set, 
+      push as fb_push, 
+      onValue as fb_onValue, 
+      query as fb_query, 
+      orderByChild as fb_orderByChild, 
+      equalTo as fb_equalTo, 
+      get as fb_get,
+      child as fb_child
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+    // MOCK/OFFLINE FIREBASE IMPLEMENTATIONS FOR DEMO MODE
+    class MockAuth {
+      constructor() {
+        this.currentUser = null;
+        this.listeners = [];
+        const savedUser = localStorage.getItem('raychat_mock_session');
+        if (savedUser) {
+          try {
+            this.currentUser = JSON.parse(savedUser);
+          } catch (e) {
+            localStorage.removeItem('raychat_mock_session');
+          }
+        }
+      }
+      onAuthStateChanged(callback) {
+        this.listeners.push(callback);
+        setTimeout(() => {
+          callback(this.currentUser);
+        }, 300);
+        return () => {
+          this.listeners = this.listeners.filter(l => l !== callback);
+        };
+      }
+      async createUserWithEmailAndPassword(email, password) {
+        const users = JSON.parse(localStorage.getItem('raychat_mock_users') || '{}');
+        const emailLower = email.toLowerCase();
+        if (users[emailLower]) {
+          const err = new Error("This email is already associated with another account.");
+          err.code = 'auth/email-already-in-use';
+          throw err;
+        }
+        const uid = 'mock_uid_' + Math.random().toString(36).substr(2, 9);
+        const newUser = { uid, email, displayName: email.split('@')[0] };
+        users[emailLower] = { ...newUser, password };
+        localStorage.setItem('raychat_mock_users', JSON.stringify(users));
+        
+        MockDatabase.set(`users/${uid}`, { uid, email, name: newUser.displayName });
+
+        this.currentUser = newUser;
+        localStorage.setItem('raychat_mock_session', JSON.stringify(newUser));
+        this.notify();
+        return { user: newUser };
+      }
+      async signInWithEmailAndPassword(email, password) {
+        const users = JSON.parse(localStorage.getItem('raychat_mock_users') || '{}');
+        const emailLower = email.toLowerCase();
+        const user = users[emailLower];
+        if (!user || user.password !== password) {
+          const err = new Error("Incorrect email address or security credential.");
+          err.code = 'auth/invalid-credential';
+          throw err;
+        }
+        const loggedUser = { uid: user.uid, email: user.email, displayName: user.displayName };
+        this.currentUser = loggedUser;
+        localStorage.setItem('raychat_mock_session', JSON.stringify(loggedUser));
+        
+        MockDatabase.set(`users/${user.uid}`, { uid: user.uid, email: user.email, name: user.displayName });
+
+        this.notify();
+        return { user: loggedUser };
+      }
+      async updateProfile(profile) {
+        if (this.currentUser) {
+          this.currentUser.displayName = profile.displayName;
+          localStorage.setItem('raychat_mock_session', JSON.stringify(this.currentUser));
+          const users = JSON.parse(localStorage.getItem('raychat_mock_users') || '{}');
+          const emailLower = this.currentUser.email.toLowerCase();
+          if (users[emailLower]) {
+            users[emailLower].displayName = profile.displayName;
+            localStorage.setItem('raychat_mock_users', JSON.stringify(users));
+          }
+          MockDatabase.set(`users/${this.currentUser.uid}/name`, profile.displayName);
+          this.notify();
+        }
+      }
+      async signOut() {
+        this.currentUser = null;
+        localStorage.removeItem('raychat_mock_session');
+        this.notify();
+      }
+      notify() {
+        this.listeners.forEach(callback => callback(this.currentUser));
+      }
+    }
+
+    class MockDatabase {
+      static getRaw() {
+        try {
+          return JSON.parse(localStorage.getItem('raychat_mock_db') || '{}');
+        } catch (e) {
+          return {};
+        }
+      }
+      static saveRaw(data) {
+        localStorage.setItem('raychat_mock_db', JSON.stringify(data));
+        MockDatabase.triggerListeners();
+      }
+      static set(path, data) {
+        const db = MockDatabase.getRaw();
+        const parts = path.split('/');
+        let cur = db;
+        for (let i = 0; i < parts.length - 1; i++) {
+          if (!cur[parts[i]]) cur[parts[i]] = {};
+          cur = cur[parts[i]];
+        }
+        cur[parts[parts.length - 1]] = data;
+        MockDatabase.saveRaw(db);
+      }
+      static get(path) {
+        const db = MockDatabase.getRaw();
+        const parts = path.split('/');
+        let cur = db;
+        for (const part of parts) {
+          if (cur === null || cur === undefined) return null;
+          cur = cur[part];
+        }
+        return cur;
+      }
+      static push(path) {
+        const key = 'mock_key_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+        return { key };
+      }
+      
+      static listeners = [];
+      static onValue(path, callback) {
+        const listener = { path, callback };
+        MockDatabase.listeners.push(listener);
+        setTimeout(() => {
+          callback({
+            val: () => MockDatabase.get(path),
+            exists: () => {
+              const v = MockDatabase.get(path);
+              return v !== null && v !== undefined;
+            },
+            forEach: (cb) => {
+              const val = MockDatabase.get(path);
+              if (val && typeof val === 'object') {
+                Object.keys(val).forEach(k => {
+                  cb({
+                    key: k,
+                    val: () => val[k]
+                  });
+                });
+              }
+            }
+          });
+        }, 50);
+        return () => {
+          MockDatabase.listeners = MockDatabase.listeners.filter(l => l !== listener);
+        };
+      }
+      static triggerListeners() {
+        MockDatabase.listeners.forEach(listener => {
+          listener.callback({
+            val: () => MockDatabase.get(listener.path),
+            exists: () => {
+              const v = MockDatabase.get(listener.path);
+              return v !== null && v !== undefined;
+            },
+            forEach: (cb) => {
+              const val = MockDatabase.get(listener.path);
+              if (val && typeof val === 'object') {
+                Object.keys(val).forEach(k => {
+                  cb({
+                    key: k,
+                    val: () => val[k]
+                  });
+                });
+              }
+            }
+          });
+        });
+      }
+    }
+
+    // Load custom config from localstorage if available
+    function hasCustomFirebaseConfig() {
+      if (typeof AndroidConfigBridge !== 'undefined') {
+        try {
+          const configJson = AndroidConfigBridge.getFirebaseConfigJson();
+          const config = JSON.parse(configJson);
+          if (config && config.apiKey && config.apiKey !== "") {
+            return true;
+          }
+        } catch(e) {}
+      }
+
+      const stored = localStorage.getItem('raychat_firebase_cfg');
+      if (stored) {
+        try {
+          const cfg = JSON.parse(stored);
+          return cfg && cfg.apiKey && cfg.apiKey !== "AIzaSyDummyKeyPlaceholderForRayChatApplet";
+        } catch(e) {}
+      }
+      return false;
+    }
+
+    const isDemoMode = !hasCustomFirebaseConfig();
+    let mockAuthInstance = null;
+    if (isDemoMode) {
+      console.log("RayChat Sandbox: Running inside local simulation demo mode.");
+      mockAuthInstance = new MockAuth();
+    }
+
+    // Unified client wrapper mappings
+    const initializeApp = (config) => isDemoMode ? null : fb_initializeApp(config);
+    const getAuth = (app) => isDemoMode ? null : fb_getAuth(app);
+    const getDatabase = (app) => isDemoMode ? null : fb_getDatabase(app);
+
+    const onAuthStateChanged = (auth, callback) => {
+      if (isDemoMode) {
+        return mockAuthInstance.onAuthStateChanged(callback);
+      } else {
+        return fb_onAuthStateChanged(auth, callback);
+      }
+    };
+
+    const signInWithEmailAndPassword = async (auth, email, password) => {
+      if (isDemoMode) {
+        return mockAuthInstance.signInWithEmailAndPassword(email, password);
+      } else {
+        return fb_signInWithEmailAndPassword(auth, email, password);
+      }
+    };
+
+    const createUserWithEmailAndPassword = async (auth, email, password) => {
+      if (isDemoMode) {
+        return mockAuthInstance.createUserWithEmailAndPassword(email, password);
+      } else {
+        return fb_createUserWithEmailAndPassword(auth, email, password);
+      }
+    };
+
+    const signOut = async (auth) => {
+      if (isDemoMode) {
+        return mockAuthInstance.signOut();
+      } else {
+        return fb_signOut(auth);
+      }
+    };
+
+    const updateProfile = async (user, profile) => {
+      if (isDemoMode) {
+        return mockAuthInstance.updateProfile(profile);
+      } else {
+        return fb_updateProfile(user, profile);
+      }
+    };
+
+    const ref = (database, path) => {
+      if (isDemoMode) {
+        return { isMock: true, path };
+      } else {
+        return fb_ref(database, path);
+      }
+    };
+
+    const query = (reference, ...constraints) => {
+      if (isDemoMode) {
+        return { isMock: true, path: reference.path, constraints };
+      } else {
+        return fb_query(reference, ...constraints);
+      }
+    };
+
+    const orderByChild = (childKey) => {
+      if (isDemoMode) {
+        return { type: 'orderByChild', childKey };
+      } else {
+        return fb_orderByChild(childKey);
+      }
+    };
+
+    const equalTo = (value) => {
+      if (isDemoMode) {
+        return { type: 'equalTo', value };
+      } else {
+        return fb_equalTo(value);
+      }
+    };
+
+    const set = async (refVal, data) => {
+      if (isDemoMode) {
+        MockDatabase.set(refVal.path, data);
+        return;
+      } else {
+        return fb_set(refVal, data);
+      }
+    };
+
+    const push = (refVal) => {
+      if (isDemoMode) {
+        const key = MockDatabase.push(refVal.path).key;
+        return {
+          key,
+          path: refVal.path + '/' + key,
+          isMock: true
+        };
+      } else {
+        return fb_push(refVal);
+      }
+    };
+
+    const onValue = (refVal, callback) => {
+      if (isDemoMode) {
+        return MockDatabase.onValue(refVal.path, callback);
+      } else {
+        return fb_onValue(refVal, callback);
+      }
+    };
+
+    const get = async (queryOrRef) => {
+      if (isDemoMode) {
+        const path = queryOrRef.path;
+        let val = MockDatabase.get(path);
+        
+        if (queryOrRef.constraints) {
+          const equalToConstraint = queryOrRef.constraints.find(c => c.type === 'equalTo');
+          if (equalToConstraint && val && typeof val === 'object') {
+            const tempVal = {};
+            const valKeys = Object.keys(val);
+            for (const key of valKeys) {
+              const u = val[key];
+              if (u && u.email && u.email.toLowerCase() === equalToConstraint.value.toLowerCase()) {
+                tempVal[key] = u;
+              }
+            }
+            val = Object.keys(tempVal).length > 0 ? tempVal : null;
+          }
+        }
+        
+        return {
+          exists: () => val !== null && val !== undefined,
+          val: () => val,
+          forEach: (cb) => {
+            if (val && typeof val === 'object') {
+              Object.keys(val).forEach(k => {
+                cb({
+                  key: k,
+                  val: () => val[k]
+                });
+              });
+            }
+          }
+        };
+      } else {
+        return fb_get(queryOrRef);
+      }
+    };
+
+    // 1. DEFAULT FIREBASE CONFIGURATION
+    // You can replace these properties directly.
+    const defaultFirebaseConfig = {
+      apiKey: "AIzaSyDummyKeyPlaceholderForRayChatApplet",
+      authDomain: "raychat-dummy.firebaseapp.com",
+      databaseURL: "https://raychat-dummy-default-rtdb.firebaseio.com",
+      projectId: "raychat-dummy",
+      storageBucket: "raychat-dummy.appspot.com",
+      messagingSenderId: "1234567890",
+      appId: "1:1234567890:web:8675309abcdef"
+    };
+
+    // Global App references
+    let app, auth, db;
+    let authStateResolved = false;
+    let currentUser = null;
+    let activeChatId = null;
+    let activeChatPartner = null;
+    let conversations = [];
+    let currentAuthMode = 'signin'; // 'signin' or 'signup'
+    let currentMessagesUnsubscribeListener = null;
+
+    // Load custom config from localstorage if available, else default
+    function getStoredFirebaseConfig() {
+      if (typeof AndroidConfigBridge !== 'undefined') {
+        try {
+          const configJson = AndroidConfigBridge.getFirebaseConfigJson();
+          const config = JSON.parse(configJson);
+          if (config && config.apiKey && config.apiKey !== "") {
+            console.log("RayChat: Loaded real Firebase configuration from Android Native Bridge!");
+            return config;
+          }
+        } catch(e) {
+          console.error("Error loading config from Android bridge:", e);
+        }
+      }
+
+      const stored = localStorage.getItem('raychat_firebase_cfg');
+      if (stored) {
+        try {
+          return JSON.parse(stored);
+        } catch(e) {
+          console.error("Failed to parse stored Firebase config. Resetting.", e);
+          localStorage.removeItem('raychat_firebase_cfg');
+        }
+      }
+      return defaultFirebaseConfig;
+    }
+
+    // Check if configuration has been custom defined by user
+    function isCustomFirebaseConfigured() {
+      const stored = getStoredFirebaseConfig();
+      return stored && stored.apiKey !== "AIzaSyDummyKeyPlaceholderForRayChatApplet";
+    }
+
+    // AUDIO GENERATOR FEEDBACK (Using self-contained Web Audio API for synthetic SFX)
+    function playSfx(type) {
+      try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (!audioCtx) return;
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        const now = audioCtx.currentTime;
+
+        if (type === 'send') {
+          // Sharp rising synth pop
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
+          osc.start(now);
+          osc.stop(now + 0.12);
+        } else if (type === 'receive') {
+          // Sweet dual tone notifications
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, now); // D5
+          osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.linearRampToValueAtTime(0.01, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.22);
+        } else if (type === 'success') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now); // C5
+          osc.frequency.exponentialRampToValueAtTime(1046.5, now + 0.15); // C6
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+          osc.start(now);
+          osc.stop(now + 0.2);
+        }
+      } catch (err) {
+        // Fallback silently if audio context block or disabled on host device
+      }
+    }
+
+    // 2. SHOW FLOATING NOTIFICATIONS
+    window.showToast = function(msg, isSuccess = true) {
+      const toast = document.getElementById('toy-toast');
+      const text = document.getElementById('toast-text');
+      text.textContent = msg;
+      
+      if (isSuccess) {
+        toast.style.borderLeftColor = "var(--accent-cyan)";
+        playSfx('success');
+      } else {
+        toast.style.borderLeftColor = "#ff5252";
+      }
+
+      toast.classList.add('active');
+      setTimeout(() => {
+        toast.classList.remove('active');
+      }, 3500);
+    };
+
+    // 3. INITIALIZE FIREBASE HUB
+    function tryInitializeFirebase() {
+      if (isDemoMode) {
+        console.log("RayChat Sandbox: Running sandbox local database init flow.");
+        setTimeout(() => {
+          authStateResolved = true;
+          hideLoadingOverlay();
+          onAuthStateChanged(null, (user) => {
+            if (user) {
+              currentUser = user;
+              setupActiveUserUI();
+              switchScreenTo('main-app');
+              listenToUserChats();
+            } else {
+              currentUser = null;
+              switchScreenTo('auth-screen');
+            }
+          });
+        }, 400);
+        return;
+      }
+
+      const activeConfig = getStoredFirebaseConfig();
+      console.log("Initializing Firebase with project:", activeConfig.projectId);
+      
+      try {
+        app = initializeApp(activeConfig);
+        auth = getAuth(app);
+        db = getDatabase(app);
+
+        // Connection State Handlers
+        onAuthStateChanged(auth, (user) => {
+          authStateResolved = true;
+          hideLoadingOverlay();
+
+          if (user) {
+            currentUser = user;
+            setupActiveUserUI();
+            switchScreenTo('main-app');
+            listenToUserChats();
+          } else {
+            currentUser = null;
+            switchScreenTo('auth-screen');
+          }
+        });
+      } catch (err) {
+        console.error("Firebase init failed:", err);
+        hideLoadingOverlay();
+        switchScreenTo('auth-screen');
+        showToast("Firebase Config error! Please check Settings in header.", false);
+      }
+    }
+
+    // Handle initial loading overlay lifecycle
+    function hideLoadingOverlay() {
+      const overlay = document.getElementById('loading-overlay');
+      if (overlay) overlay.classList.add('hidden');
+    }
+
+    // 6 second fallback timeout on loading screen, as explicitly asked in features
+    setTimeout(() => {
+      if (!authStateResolved) {
+        console.warn("6-second Firebase auth resolver timeout triggered. Removing loading screen.");
+        hideLoadingOverlay();
+        if (!currentUser) {
+          switchScreenTo('auth-screen');
+          // Present custom tips on startup fallback
+          if (!isCustomFirebaseConfigured()) {
+            document.getElementById('auth-error-log').innerHTML = "⚠️ RayChat is running in demo mode. Please click the Settings gear icon in the dashboard to connect your dynamic Firebase workspace.";
+          }
+        }
+      }
+    }, 6000);
+
+    // Screen swapper helper
+    function switchScreenTo(screenId) {
+      document.getElementById('auth-screen').style.display = screenId === 'auth-screen' ? 'flex' : 'none';
+      document.getElementById('main-app').style.display = screenId === 'main-app' ? 'flex' : 'none';
+    }
+
+    // Set configuration statuses
+    function renderConfigStatus() {
+      // Dynamic rendering of configuration parameters
+      const config = getStoredFirebaseConfig();
+      document.getElementById('cfg-apiKey').value = config.apiKey || '';
+      document.getElementById('cfg-authDomain').value = config.authDomain || '';
+      document.getElementById('cfg-databaseURL').value = config.databaseURL || '';
+      document.getElementById('cfg-projectId').value = config.projectId || '';
+      document.getElementById('cfg-appId').value = config.appId || '';
+    }
+
+    // 4. AUTHENTICATION TAB CONTROLS
+    window.switchAuthTab = function(mode) {
+      currentAuthMode = mode;
+      const tabs = document.querySelectorAll('.auth-tab');
+      const signupNameField = document.getElementById('group-signup-name');
+      const submitBtn = document.getElementById('auth-submit-btn');
+      const errorDiv = document.getElementById('auth-error-log');
+
+      errorDiv.textContent = "";
+
+      if (mode === 'signup') {
+        tabs[0].classList.remove('active');
+        tabs[1].classList.add('active');
+        signupNameField.style.display = 'block';
+        submitBtn.textContent = 'REGISTER & ENTER';
+      } else {
+        tabs[0].classList.add('active');
+        tabs[1].classList.remove('active');
+        signupNameField.style.display = 'none';
+        submitBtn.textContent = 'ACCESS RAYCHAT';
+      }
+    };
+
+    // HANDLE AUTH SYSTEM SUBMISSIONS
+    window.handleAuthSubmit = async function(e) {
+      e.preventDefault();
+      
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const dName = document.getElementById('auth-name').value.trim();
+      const errorDiv = document.getElementById('auth-error-log');
+
+      errorDiv.textContent = "";
+
+      if (!auth) {
+        errorDiv.textContent = "Firebase is not initialized. Please verify your connection settings.";
+        return;
+      }
+
+      try {
+        if (currentAuthMode === 'signup') {
+          if (!dName) {
+            errorDiv.textContent = "Please provide an account display name.";
+            return;
+          }
+          
+          // Sign Up
+          const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+          const user = userCredential.user;
+          
+          // Set display profile
+          await updateProfile(user, { displayName: dName });
+
+          // On login, save user profile to /users/{uid}
+          await set(ref(db, 'users/' + user.uid), {
+            uid: user.uid,
+            name: dName,
+            email: email
+          });
+
+          showToast("Account established successfully!", true);
+
+        } else {
+          // Sign In
+          const userCredential = await signInWithEmailAndPassword(auth, email, password);
+          const user = userCredential.user;
+
+          // Double check profile exists in /users/{uid} to satisfy login sync requirement
+          await set(ref(db, 'users/' + user.uid), {
+            uid: user.uid,
+            name: user.displayName || email.split('@')[0],
+            email: email
+          });
+
+          showToast(`Welcome back, ${user.displayName || 'user'}!`, true);
+        }
+      } catch (err) {
+        console.error("Auth process error:", err);
+        let niceMsg = err.message;
+        if (err.code === 'auth/invalid-credential') {
+          niceMsg = "Incorrect email address or security credential.";
+        } else if (err.code === 'auth/email-already-in-use') {
+          niceMsg = "This email is already associated with another account.";
+        } else if (err.code === 'auth/weak-password') {
+          niceMsg = "Password must be at least 6 characters long.";
+        }
+        errorDiv.textContent = niceMsg;
+      }
+    };
+
+    // USER PROFILE UPDATE
+    function setupActiveUserUI() {
+      if (!currentUser) return;
+      const initials = currentUser.displayName 
+        ? currentUser.displayName.slice(0, 2).toUpperCase() 
+        : currentUser.email.slice(0, 2).toUpperCase();
+
+      document.getElementById('my-profile-avatar').textContent = initials;
+      document.getElementById('my-profile-name').textContent = currentUser.displayName || currentUser.email;
+    }
+
+    // SIGN OUT SYSTEM
+    document.getElementById('btn-logout').addEventListener('click', async () => {
+      if (confirm("Verify session disconnection request?")) {
+        try {
+          if (currentMessagesUnsubscribeListener) {
+            currentMessagesUnsubscribeListener();
+            currentMessagesUnsubscribeListener = null;
+          }
+          await signOut(auth);
+          currentUser = null;
+          activeChatId = null;
+          activeChatPartner = null;
+          conversations = [];
+          document.getElementById('chat-active-window').style.display = 'none';
+          document.getElementById('chat-empty-state').style.display = 'flex';
+          showToast("Session closed successfully.");
+        } catch(e) {
+          console.error("Logout error", e);
+        }
+      }
+    });
+
+    // 5. START CONVERSATIONS LIFECYCLE
+    const modalNewChat = document.getElementById('modal-new-chat');
+    document.getElementById('btn-open-new-chat').addEventListener('click', () => {
+      document.getElementById('new-chat-email').value = "";
+      document.getElementById('new-chat-error').textContent = "";
+      modalNewChat.classList.add('active');
+    });
+
+    document.getElementById('btn-close-new-chat').addEventListener('click', () => {
+      modalNewChat.classList.remove('active');
+    });
+
+    // Connection sorted UID helper
+    function getChatId(uid1, uid2) {
+      return [uid1, uid2].sort().join('_');
+    }
+
+    window.handleNewChatSubmit = async function(e) {
+      e.preventDefault();
+      const targetEmail = document.getElementById('new-chat-email').value.trim().toLowerCase();
+      const errDiv = document.getElementById('new-chat-error');
+      errDiv.textContent = "";
+
+      if (!currentUser) return;
+      if (targetEmail === currentUser.email.toLowerCase()) {
+        errDiv.textContent = "You cannot start a chat with your own email.";
+        return;
+      }
+
+      try {
+        // Query users table for matching email
+        const usersRef = ref(db, 'users');
+        const emailQuery = query(usersRef, orderByChild('email'), equalTo(targetEmail));
+        const snapshot = await get(emailQuery);
+
+        if (!snapshot.exists()) {
+          errDiv.textContent = "Provided email was not found on RayChat. Ask them to register first!";
+          return;
+        }
+
+        // Get key elements
+        let partnerUid = null;
+        let partnerData = null;
+        snapshot.forEach((childSnap) => {
+          partnerUid = childSnap.key;
+          partnerData = childSnap.val();
+        });
+
+        if (!partnerUid || !partnerData) {
+          errDiv.textContent = "Connection details could not be parsed.";
+          return;
+        }
+
+        const chatId = getChatId(currentUser.uid, partnerUid);
+
+        // Intended data structure:
+        // /userChats/{uid}/{chatId} -> { chatId, otherUid, otherName, otherEmail, lastMsg, lastTime }
+        const myChatRef = ref(db, `userChats/${currentUser.uid}/${chatId}`);
+        const partnerChatRef = ref(db, `userChats/${partnerUid}/${chatId}`);
+
+        const initChatPayloadForMe = {
+          chatId: chatId,
+          otherUid: partnerUid,
+          otherName: partnerData.name || targetEmail.split('@')[0],
+          otherEmail: partnerData.email,
+          lastMsg: "New chat initialized",
+          lastTime: Date.now()
+        };
+
+        const initChatPayloadForPartner = {
+          chatId: chatId,
+          otherUid: currentUser.uid,
+          otherName: currentUser.displayName || currentUser.email.split('@')[0],
+          otherEmail: currentUser.email,
+          lastMsg: "New chat initialized",
+          lastTime: Date.now()
+        };
+
+        // Save records
+        await set(myChatRef, initChatPayloadForMe);
+        await set(partnerChatRef, initChatPayloadForPartner);
+
+        modalNewChat.classList.remove('active');
+        showToast(`Chat established with ${partnerData.name}!`);
+
+        // Switch to the newly created chat
+        selectConversation(chatId, partnerData);
+
+      } catch (err) {
+        console.error("Establishing conversation error:", err);
+        errDiv.textContent = "Network error. Please make sure Firebase database Rules are configured.";
+      }
+    };
+
+    // 6. LISTEN TO EXISTING CONVERSATIONS
+    function listenToUserChats() {
+      if (!currentUser) return;
+      const userChatsRef = ref(db, `userChats/${currentUser.uid}`);
+      
+      onValue(userChatsRef, (snapshot) => {
+        const chats = [];
+        snapshot.forEach((childSnap) => {
+          chats.push(childSnap.val());
+        });
+
+        // Sort conversations descending by last active time
+        chats.sort((a,b) => b.lastTime - a.lastTime);
+        conversations = chats;
+        renderConversations(chats);
+      });
+    }
+
+    // DRAW CONVERSATIONS LISTINGS
+    function renderConversations(chatList) {
+      const container = document.getElementById('chats-list-container');
+      container.innerHTML = "";
+
+      if (chatList.length === 0) {
+        container.innerHTML = `
+          <div style="text-align:center; padding: 24px 16px; color: var(--text-muted); font-size:0.85rem;">
+            No conversations active yet.<br>Click "New Conversation" above to start!
+          </div>
+        `;
+        return;
+      }
+
+      chatList.forEach((chat) => {
+        const isActive = activeChatId === chat.chatId ? 'active' : '';
+        const nameInitials = chat.otherName 
+          ? chat.otherName.slice(0, 2).toUpperCase() 
+          : chat.otherEmail.slice(0, 2).toUpperCase();
+
+        const timestampStr = formatRelativeTime(chat.lastTime);
+
+        const chatItem = document.createElement('div');
+        chatItem.className = `chat-item ${isActive}`;
+        chatItem.innerHTML = `
+          <div class="chat-item-avatar">${nameInitials}</div>
+          <div class="chat-item-info">
+            <div class="chat-item-header">
+              <span class="chat-item-name">${chat.otherName}</span>
+              <span class="chat-item-time">${timestampStr}</span>
+            </div>
+            <div class="chat-item-preview">${escapeHtml(chat.lastMsg)}</div>
+          </div>
+        `;
+
+        chatItem.addEventListener('click', () => {
+          selectConversation(chat.chatId, {
+            uid: chat.otherUid,
+            name: chat.otherName,
+            email: chat.otherEmail
+          });
+        });
+
+        container.appendChild(chatItem);
+      });
+    }
+
+    // SELECT AN ACTIVE CONVERSATION
+    function selectConversation(chatId, partnerObj) {
+      // Unsubscribe previous message listener if exists
+      if (currentMessagesUnsubscribeListener) {
+        currentMessagesUnsubscribeListener();
+      }
+
+      activeChatId = chatId;
+      activeChatPartner = partnerObj;
+
+      // Update UI elements
+      document.getElementById('chat-empty-state').style.display = 'none';
+      document.getElementById('chat-active-window').style.display = 'flex';
+      
+      const initials = partnerObj.name 
+        ? partnerObj.name.slice(0,2).toUpperCase() 
+        : partnerObj.email.slice(0,2).toUpperCase();
+
+      document.getElementById('curr-partner-avatar').textContent = initials;
+      document.getElementById('curr-partner-name').textContent = partnerObj.name;
+      document.getElementById('curr-partner-email').textContent = partnerObj.email;
+
+      // In Mobile viewport, transition chat window focused slide-in
+      document.body.classList.add('mobile-chat-active');
+
+      // Clear input and focus
+      const textarea = document.getElementById('msg-input');
+      textarea.value = "";
+      textarea.style.height = 'auto';
+
+      // Re-draw Conversation active highlighter highlight
+      renderConversations(conversations);
+
+      // Start Realtime Message listen stream
+      listenToActiveMessages(chatId);
+    }
+
+    // MOBILE NAVIGATION BACK DRAWER ACTION
+    document.getElementById('btn-back-to-sidebar').addEventListener('click', () => {
+      document.body.classList.remove('mobile-chat-active');
+    });
+
+    // 7. LISTEN TO MESSAGES IN REAL TIME
+    function listenToActiveMessages(chatId) {
+      const messagesRef = ref(db, `messages/${chatId}`);
+      
+      // Keep reference to unsubscribe callback
+      currentMessagesUnsubscribeListener = onValue(messagesRef, (snapshot) => {
+        const msgList = [];
+        snapshot.forEach((childSnap) => {
+          msgList.push(childSnap.val());
+        });
+
+        // Track the count to play notification audio on new received messages
+        const prevCount = document.querySelectorAll('.message-row').length;
+
+        renderMessages(msgList);
+
+        const newCount = msgList.length;
+        if (newCount > prevCount && prevCount > 0) {
+          const lastMsg = msgList[newCount - 1];
+          if (lastMsg && lastMsg.senderId !== currentUser.uid) {
+            playSfx('receive');
+          }
+        }
+      });
+    }
+
+    // DRAW MESSAGES WITH DATE BOUNDARIES & OPTIMIZED VIEWS
+    function renderMessages(msgList) {
+      const container = document.getElementById('messages-container');
+      container.innerHTML = "";
+
+      if (msgList.length === 0) {
+        container.innerHTML = `
+          <div style="flex: 1; display:flex; justify-content:center; align-items:center; color: var(--text-muted); font-size: 0.9rem;">
+            No messages here yet. Say secure hello!
+          </div>
+        `;
+        return;
+      }
+
+      let lastDateString = null;
+
+      msgList.forEach((msg) => {
+        const msgDateObj = new Date(msg.time);
+        const currentDateString = msgDateObj.toDateString(); // E.g. "Fri May 29 2026"
+
+        // Inject date separator if different day
+        if (currentDateString !== lastDateString) {
+          const formatter = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+          const visualDate = formatter.format(msgDateObj);
+
+          const sep = document.createElement('div');
+          sep.className = 'date-separator';
+          sep.innerHTML = `<span class="date-badge">${visualDate}</span>`;
+          container.appendChild(sep);
+          lastDateString = currentDateString;
+        }
+
+        const isMe = msg.senderId === currentUser.uid;
+        const rowClass = isMe ? 'sent' : 'received';
+        const formattedTime = msgDateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+        const msgRow = document.createElement('div');
+        msgRow.className = `message-row ${rowClass}`;
+        
+        // Output body format
+        msgRow.innerHTML = `
+          <div class="message-wrapper">
+            ${!isMe ? `<span class="message-sender-name">${msg.senderName}</span>` : ''}
+            <div class="message-bubble">${linkify(escapeHtml(msg.text))}</div>
+            <span class="message-time-stamp">${formattedTime}</span>
+          </div>
+        `;
+
+        container.appendChild(msgRow);
+      });
+
+      // Slide scroll automatically down
+      container.scrollTop = container.scrollHeight;
+    }
+
+    // 8. SEND MESSAGES VIA KEYBOARDS
+    async function sendMessage() {
+      const textarea = document.getElementById('msg-input');
+      const text = textarea.value.trim();
+      if (!text || !activeChatId || !currentUser) return;
+
+      textarea.value = "";
+      textarea.style.height = 'auto';
+      playSfx('send');
+
+      try {
+        const msgId = push(ref(db, `messages/${activeChatId}`)).key;
+        const payload = {
+          text: text,
+          senderId: currentUser.uid,
+          senderName: currentUser.displayName || currentUser.email.split('@')[0],
+          time: Date.now()
+        };
+
+        // Write message index
+        await set(ref(db, `messages/${activeChatId}/${msgId}`), payload);
+
+        // Update sender chat card
+        await set(ref(db, `userChats/${currentUser.uid}/${activeChatId}/lastMsg`), text);
+        await set(ref(db, `userChats/${currentUser.uid}/${activeChatId}/lastTime`), Date.now());
+
+        // Update receiver chat card
+        if (activeChatPartner) {
+          await set(ref(db, `userChats/${activeChatPartner.uid}/${activeChatId}/lastMsg`), text);
+          await set(ref(db, `userChats/${activeChatPartner.uid}/${activeChatId}/lastTime`), Date.now());
+        }
+
+      } catch (err) {
+        console.error("Message send error:", err);
+        showToast("Failed to deliver message.", false);
+      }
+    }
+
+    // Send click trigger
+    document.getElementById('btn-send-msg').addEventListener('click', sendMessage);
+
+    // Textarea interactions: Auto-size & keyboard submit bindings
+    const txInput = document.getElementById('msg-input');
+    txInput.addEventListener('input', function() {
+      this.style.height = 'auto';
+      this.style.height = (this.scrollHeight) + 'px';
+    });
+
+    txInput.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault(); // Mitigate default newline
+        sendMessage();
+      }
+    });
+
+    // LIVE INSTANT SEARCH FILTERING
+    document.getElementById('search-bar').addEventListener('input', function(e) {
+      const q = e.target.value.toLowerCase().trim();
+      if (!q) {
+        renderConversations(conversations);
+        return;
+      }
+      const filtered = conversations.filter(c => 
+        (c.otherName && c.otherName.toLowerCase().includes(q)) || 
+        (c.otherEmail && c.otherEmail.toLowerCase().includes(q)) ||
+        (c.lastMsg && c.lastMsg.toLowerCase().includes(q))
+      );
+      renderConversations(filtered);
+    });
+
+    // 9. CONNECTION MODAL LIFECYCLE
+    const modalSettings = document.getElementById('modal-settings');
+    document.getElementById('btn-open-settings').addEventListener('click', () => {
+      renderConfigStatus();
+      modalSettings.classList.add('active');
+    });
+
+    document.getElementById('btn-close-settings').addEventListener('click', () => {
+      modalSettings.classList.remove('active');
+    });
+
+    window.handleSettingsSave = function(e) {
+      e.preventDefault();
+      const apiKey = document.getElementById('cfg-apiKey').value.trim();
+      const authDomain = document.getElementById('cfg-authDomain').value.trim();
+      const databaseURL = document.getElementById('cfg-databaseURL').value.trim();
+      const projectId = document.getElementById('cfg-projectId').value.trim();
+      const appId = document.getElementById('cfg-appId').value.trim();
+
+      if (!apiKey || !databaseURL || !projectId) {
+        alert("API Key, Database URL, and Project ID are minimum requirements!");
+        return;
+      }
+
+      const customCfg = {
+        apiKey,
+        authDomain,
+        databaseURL,
+        projectId,
+        storageBucket: `${projectId}.appspot.com`,
+        messagingSenderId: "123456",
+        appId
+      };
+
+      localStorage.setItem('raychat_firebase_cfg', JSON.stringify(customCfg));
+      modalSettings.classList.remove('active');
+      showToast("Config committed successfully! Rebooting connection...");
+      
+      // Force page reboot update to use new initialization details
+      setTimeout(() => {
+        window.location.reload();
+      }, 1000);
+    };
+
+    // UTILITIES & DEHYDRATIONS
+    function escapeHtml(str) {
+      if (!str) return "";
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function linkify(inputText) {
+      let replacedText, replacePattern1, replacePattern2, replacePattern3;
+      //URLs starting with http://, https://, or ftp://
+      replacePattern1 = /(\b(https?|ftp):\/\/[-A-Z0-9+&@#\/%?=~_|!:,.;]*[-A-Z0-9+&@#\/%=~_|])/gim;
+      replacedText = inputText.replace(replacePattern1, '<a href="$1" target="_blank" style="color: inherit; text-decoration: underline;">$1</a>');
+      //URLs starting with "www." (without // before it).
+      replacePattern2 = /(^|[^\/])(www\.[\S]+(\b|$))/gim;
+      replacedText = replacedText.replace(replacePattern2, '$1<a href="http://$2" target="_blank" style="color: inherit; text-decoration: underline;">$2</a>');
+      return replacedText;
+    }
+
+    // BOOTSTRAP UPON SCRIPT LOAD
+    tryInitializeFirebase();
+  </script>
+</body>
+</html>

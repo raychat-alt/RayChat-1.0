@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "422943843087",
+    "firebase_url": "https://raychat-91527-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "raychat-91527",
+    "storage_bucket": "raychat-91527.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:422943843087:android:b151e0c2b6904b406c147a",
+        "android_client_info": {
+          "package_name": "com.raychat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyChjy7CIi_tvr_lOU078uMvCyZrd5vakhU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
